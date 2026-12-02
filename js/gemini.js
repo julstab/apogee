@@ -205,7 +205,7 @@ const valuePrompt = (year, lines) => `Tu es caviste en France. Nous sommes en ${
 Pour chaque vin de la liste, estime le prix auquel on trouverait aujourd'hui une bouteille de ce millésime et de ce format chez un caviste ou un site de vente de vins en France, en euros TTC.
 Réponds uniquement par un objet JSON : vins, une entrée par ligne de la liste, avec :
 - id : l'identifiant du vin, recopié exactement.
-- valeur : le prix estimé d'une bouteille, en euros, nombre entier ; null si tu ne connais pas assez le domaine ni l'appellation pour l'estimer.
+- valeur : le prix estimé d'une bouteille, en euros, nombre entier. Si tu ne connais pas ce vin précisément (petit domaine, marque, cuvée de négoce, sans millésime), donne le prix courant d'un vin de la même catégorie : appellation ou Vin de France, couleur, région, type de producteur. Une estimation approximative vaut mieux que rien : null seulement si la ligne ne décrit pas un vin.
 
 Vins (identifiant | couleur | région | producteur | appellation et cuvée | millésime | format) :
 ${lines.join('\n')}`;
