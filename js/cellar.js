@@ -222,10 +222,10 @@ export async function importBackup(text) {
 
 export function exportCsv() {
   const cell = v => (/[;"\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''));
-  const head = ['Couleur', 'Région', 'Domaine / Producteur', 'Appellation / Cuvée', 'Millésime', 'Format', 'Quantité', 'Cépages', 'Apogée / Garde', 'Accords mets & vins', 'Remarques'];
+  const head = ['Couleur', 'Région', 'Domaine / Producteur', 'Appellation / Cuvée', 'Millésime', 'Format', 'Quantité', 'Cépages', 'Apogée / Garde', 'Accords mets & vins', 'Remarques', 'Valeur (€ / bouteille)'];
   const lines = inCellar().sort((a, b) => a.region.localeCompare(b.region) || a.appellation.localeCompare(b.appellation)).map(w => [
     `${COLORS[w.color]}${w.style ? ` (${w.style})` : ''}`, w.region, w.producer, `${nameLabel(w)}${w.bio ? ' (Bio)' : ''}`,
-    vintageLabel(w).replace('NM', 'N.V.'), `${String(w.size).replace('.', ',')} cl`, w.qty, w.grapes, windowLabel(w), w.pairing, w.notes,
+    vintageLabel(w).replace('NM', 'N.V.'), `${String(w.size).replace('.', ',')} cl`, w.qty, w.grapes, windowLabel(w), w.pairing, w.notes, w.value,
   ].map(cell).join(';'));
   return `﻿${[head.join(';'), ...lines].join('\r\n')}\r\n`;
 }
