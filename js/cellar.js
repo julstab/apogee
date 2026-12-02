@@ -89,6 +89,8 @@ export function stats(list = inCellar()) {
     cuvees: list.length, bottles,
     color: { rouge: count(w => w.color === 'rouge'), blanc: count(w => w.color === 'blanc'), rose: count(w => w.color === 'rose') },
     maturity: { urgent: count(w => maturity(w) === 'urgent'), peak: count(w => maturity(w) === 'peak'), young: count(w => maturity(w) === 'young') },
+    // Valeur des bouteilles en cave (vins qui ont une valeur) et nombre de vins encore sans valeur.
+    value: list.reduce((s, w) => s + (w.value ?? 0) * w.qty, 0), unvalued: list.filter(w => w.value == null).length,
   };
 }
 

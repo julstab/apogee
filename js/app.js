@@ -50,6 +50,7 @@ function home(view) {
     <p class="d-orn" aria-hidden="true">— ❦ —</p>
     <h2>Ma cave</h2>
     <p class="d-tot"><b>${st.bottles}</b> bouteilles · <b>${st.cuvees}</b> cuvées · <b>${st.maturity.urgent}</b> à boire vite</p>
+    ${st.unvalued < st.cuvees ? `<p class="d-tot d-val">Valeur de la cave <b>${ui.euros(st.value)}</b>${st.unvalued ? ` · ${plural(st.unvalued, 'vin')} sans valeur` : ''}</p>` : ''}
   </section>
   <section class="d-tools">
     <div class="search"><span>${ICONS.search}</span><input id="d-q" type="search" placeholder="Chercher un vin, un cépage, un plat…" value="${esc(state.q)}" autocomplete="off"></div>

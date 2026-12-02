@@ -369,7 +369,7 @@ function renderWine(id) {
   $('#nophoto')?.addEventListener('click', async () => { const { photo, ...rest } = w; await cellar.saveWine(rest); render(); });
 }
 
-const euros = n => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €`;
+export const euros = n =>`${n.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €`;
 const monthLabel = ym => new Date(`${ym}-15T12:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 
 // Fait estimer par Gemini la valeur d'une bouteille de chaque vin, par paquets de 25. Renvoie le nombre de vins estimés.
@@ -853,8 +853,10 @@ export async function start(config) {
   document.getElementById('sync')?.addEventListener('click', () => go('#/reglages'));
   window.addEventListener('hashchange', render);
   store.onChange(kind => {
-    if (kind === 'local') drive.scheduleSync();
-    else if (!document.querySelector('.sheet-wrap') && !location.hash.startsWith('#/sommelier')) render();
+    // Un import (replace) doit aussi partir tout de suite sur le Drive, sinon les autres appareils restent vides.
+    if (kind === 'local' || kind === 'replace') drive.scheduleSync();
+    if (kind === 'local') return;
+    if (!document.querySelector('.sheet-wrap') && !location.hash.startsWith('#/sommelier')) render();
   });
   drive.onStatus(drawSync);
   drive.init();
