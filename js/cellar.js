@@ -180,6 +180,7 @@ const COL = {
   name: ['appellation / cuvee', 'appellation / cuvée', 'appellation'], vintage: ['millesime', 'millésime'],
   size: ['format', 'contenance'], qty: ['quantite', 'quantité', 'qte', 'qté'], grapes: ['cepages', 'cépages'],
   window: ['apogee / garde', 'apogée / garde', 'garde'], pairing: ['accords mets & vins', 'accords'],
+  value: ['valeur (€ / bouteille)', 'valeur'],
 };
 
 export function winesFromCsv(text) {
@@ -200,6 +201,7 @@ export function winesFromCsv(text) {
       vintage: parseInt(get('vintage'), 10) || null, size: parseFloat(get('size').replace(',', '.')) || 75,
       qty: parseInt(get('qty'), 10) || 0, grapes: get('grapes'), from: win.from, to: win.to, drink: get('window'),
       pairing: get('pairing'), notes: note,
+      value: Math.round(parseFloat(get('value').replace(',', '.'))) || null,
     };
   }).filter(w => w.producer && w.appellation);
 }
