@@ -327,6 +327,13 @@ function renderWine(id) {
       <button class="btn" id="in" type="button">${ICONS.plus} Ajouter</button>
     </div>
   </section>
+  <section class="card qty-card">
+    <div><p class="muted">Valeur${w.valueEst ? ' estimée' : ''}</p>
+    ${w.value != null ? `<p class="qty-big">${euros(w.value)}<small> la bouteille</small></p>
+    ${w.qty > 1 ? `<p class="muted small">${euros(w.value * w.qty)} pour les ${w.qty} bouteilles</p>` : ''}
+    ${w.valueEst ? `<p class="muted small">Estimation Gemini, ${monthLabel(w.valueEst)}</p>` : ''}` : '<p class="muted small">Pas encore estimée.</p>'}</div>
+    <button class="btn" id="estimate" type="button">${ICONS.sparkle} ${w.value != null ? 'Réestimer' : 'Estimer'}</button>
+  </section>
   <section class="card"><h3>Garde</h3>${windowBar(w)}<p class="muted">${esc(cellar.windowLabel(w))} — ${esc(cellar.maturityNote(w))}</p></section>
   <section class="card"><dl class="facts">
     ${fact('Cépages', w.grapes)}${fact('Accords', w.pairing)}${fact('Format', cellar.sizeLabel(w.size))}${fact('Remarques', w.notes)}${fact('Dans la cave depuis', w.added ? new Date(`${w.added}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '')}
@@ -342,6 +349,15 @@ function renderWine(id) {
   $('[data-zoom]')?.addEventListener('click', () => zoomPhoto(w));
   $('#out').onclick = () => openOut(w.id);
   $('#in').onclick = () => openIn(w.id);
+  $('#estimate').onclick = async e => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    b.textContent = 'Estimation…';
+    try {
+      toast(await estimateValues([w]) ? 'Valeur estimée' : "Gemini ne connaît pas assez ce vin pour l'estimer.", 4000);
+    } catch (err) { toast(err.message, 5000); }
+    render();
+  };
   $('#ask').onclick = () => { pendingQuestion = `Avec quel plat servir ${cellar.fullLabel(w)} ?`; go('#/sommelier'); };
   $('#photo').onchange = async e => {
     const f = e.target.files[0];
@@ -351,6 +367,28 @@ function renderWine(id) {
     render();
   };
   $('#nophoto')?.addEventListener('click', async () => { const { photo, ...rest } = w; await cellar.saveWine(rest); render(); });
+}
+
+const euros = n => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €`;
+const monthLabel = ym => new Date(`${ym}-15T12:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
+// Fait estimer par Gemini la valeur d'une bouteille de chaque vin, par paquets de 25. Renvoie le nombre de vins estimés.
+async function estimateValues(list, progress = () => {}) {
+  let n = 0;
+  for (let i = 0; i < list.length; i += 25) {
+    progress(i, list.length);
+    const part = list.slice(i, i + 25);
+    const { vins = [] } = await gemini.estimateValues(part.map(cellar.valueLine));
+    const month = store.todayStr().slice(0, 7);
+    const items = [];
+    for (const v of vins) {
+      const w = part.find(x => x.id === v.id) && cellar.getWine(v.id);
+      if (w && Number.isFinite(v.valeur) && v.valeur > 0) items.push(['wines', { ...w, value: Math.round(v.valeur), valueEst: month }]);
+    }
+    if (items.length) await store.upsertMany(items);
+    n += items.length;
+  }
+  return n;
 }
 
 function moveLine(m) {
@@ -380,6 +418,7 @@ function renderForm(id) {
   <div class="row3"><label class="field"><span>Région</span><select name="region">${opt(gemini.REGIONS.map(r => [r, r]), w.region)}</select></label>
   <label class="field"><span>Format</span><select name="size">${opt([[37.5, '37,5 cl (demi)'], [50, '50 cl'], [62, '62 cl (clavelin)'], [75, '75 cl'], [150, '150 cl (magnum)'], [300, '300 cl (jéroboam)']], w.size)}</select></label>
   <label class="field"><span>Quantité</span>${stepper('qty', w.qty ?? 1, 0, 240)}</label></div>
+  <label class="field"><span>Valeur d'une bouteille (€)</span><input name="value" type="number" inputmode="numeric" min="0" step="1" value="${w.value ?? ''}" placeholder="non estimée"></label>
   <div class="row2"><label class="field"><span>À boire à partir de</span><input name="from" type="number" inputmode="numeric" value="${w.from ?? ''}" placeholder="année"></label>
   <label class="field"><span>Jusqu'en</span><input name="to" type="number" inputmode="numeric" value="${w.to ?? ''}" placeholder="année"></label></div>
   <label class="field"><span>Cépages</span><input name="grapes" value="${esc(w.grapes)}"></label>
@@ -400,6 +439,8 @@ function renderForm(id) {
       producer: f.producer.trim(), appellation: f.appellation.trim(), cuvee: f.cuvee.trim() || null, color: f.color, style: f.style || null,
       vintage: num(f.vintage), region: f.region, size: Number(f.size), qty: Number(f.qty) || 0, from: num(f.from), to: num(f.to),
       grapes: f.grapes.trim(), pairing: f.pairing.trim(), notes: f.notes.trim(), bio: !!f.bio,
+      // Valeur retouchée à la main : ce n'est plus l'estimation de Gemini.
+      value: num(f.value), valueEst: num(f.value) === (old?.value ?? null) ? (old?.valueEst ?? null) : null,
     });
     toast(old ? 'Fiche modifiée' : 'Vin ajouté à la cave');
     location.replace(`#/vin/${saved.id}`);
@@ -651,6 +692,7 @@ function renderSettings() {
   setTitle('Réglages');
   const shared = !gemini.ownKey() && gemini.getKey();
   const st = drive.status;
+  const unvalued = cellar.inCellar().filter(w => w.value == null);
   view().innerHTML = `<section class="card"><h3>Google Drive</h3>
     <p>${esc(SYNC_TEXT[st.state] ?? st.state)}${st.message ? ` <span class="muted">(${esc(st.message)})</span>` : ''}</p>
     <p class="muted small">Ta cave est enregistrée dans le fichier <b>cave-donnees.json.gz</b> de ton Drive, et sur chaque appareil.</p>
@@ -660,6 +702,8 @@ function renderSettings() {
   <section class="card"><h3>Gemini</h3>
     <p class="muted small">Clé de l'API Gemini (Google AI Studio, offre gratuite). Elle reste sur cet appareil.${shared ? ' La clé de ton appli des comptes est utilisée.' : ''}</p>
     <div class="row-inline"><input id="key" type="password" placeholder="${shared ? 'Clé partagée avec Orbe' : 'AIza…'}" value="${esc(gemini.ownKey())}"><button class="btn" id="save-key" type="button">Enregistrer</button></div>
+    ${unvalued.length ? `<div class="actions"><button class="btn" id="estimate-all" type="button">${ICONS.sparkle} Estimer la valeur de ${unvalued.length > 1 ? `${unvalued.length} vins` : '1 vin'}</button></div>
+    <p class="muted small">Pour les vins en cave qui n'ont pas encore de valeur. Chaque fiche a aussi son bouton « Estimer ».</p>` : ''}
   </section>
   ${installCard()}
   <section class="card"><h3>Données</h3>
@@ -681,6 +725,15 @@ function renderSettings() {
   $('#sync-now')?.addEventListener('click', () => drive.sync());
   $('#logout')?.addEventListener('click', () => { drive.signOut(); render(); });
   $('#save-key').onclick = () => { gemini.setKey($('#key').value.trim()); toast('Clé enregistrée'); render(); };
+  $('#estimate-all')?.addEventListener('click', async e => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    try {
+      const n = await estimateValues(unvalued, (i, total) => { b.textContent = `Estimation… ${i}/${total}`; });
+      toast(`${n} ${n > 1 ? 'vins estimés' : 'vin estimé'}`);
+    } catch (err) { toast(err.message, 5000); }
+    render();
+  });
   $('#export').onclick = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([cellar.exportCsv()], { type: 'text/csv' }));

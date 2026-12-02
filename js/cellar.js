@@ -100,6 +100,9 @@ export function promptLine(w) {
   ].join(' | ');
 }
 
+// Ligne courte d'un vin, pour l'estimation de sa valeur par Gemini.
+export const valueLine = w => [w.id, colorLabel(w), w.region, w.producer, nameLabel(w), vintageLabel(w), sizeLabel(w.size)].join(' | ');
+
 // Vin déjà en cave (ou sorti) qui correspond : même producteur, même appellation, même millésime.
 export function findSame(draft) {
   const p = norm(draft.producer), a = norm(draft.appellation), c = norm(draft.cuvee);

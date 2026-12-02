@@ -187,3 +187,27 @@ ${cellar.join('\n') || '(vide)'}`;
 
 // Lit une ou plusieurs photos de bouteilles. cellar : lignes « id | producteur | appellation | cuvée | millésime ».
 export const readLabel = (files, cellar, year = new Date().getFullYear()) => ask(files, labelPrompt(year, cellar), LABEL_SCHEMA, 1600);
+
+// ---------- Valeur des bouteilles ----------
+const VALUE_SCHEMA = {
+  type: 'object',
+  properties: {
+    vins: {
+      type: 'array',
+      items: { type: 'object', properties: { id: { type: 'string' }, valeur: { type: ['integer', 'null'] } }, required: ['id', 'valeur'] },
+    },
+  },
+  required: ['vins'],
+};
+
+const valuePrompt = (year, lines) => `Tu es caviste en France. Nous sommes en ${year}.
+Pour chaque vin de la liste, estime le prix auquel on trouverait aujourd'hui une bouteille de ce millésime et de ce format chez un caviste ou un site de vente de vins en France, en euros TTC.
+Réponds uniquement par un objet JSON : vins, une entrée par ligne de la liste, avec :
+- id : l'identifiant du vin, recopié exactement.
+- valeur : le prix estimé d'une bouteille, en euros, nombre entier ; null si tu ne connais pas assez le domaine ni l'appellation pour l'estimer.
+
+Vins (identifiant | couleur | région | producteur | appellation et cuvée | millésime | format) :
+${lines.join('\n')}`;
+
+// Estime la valeur d'une bouteille de chaque vin. lines : lignes « id | couleur | région | producteur | appellation | millésime | format ».
+export const estimateValues = (lines, year = new Date().getFullYear()) => ask([], valuePrompt(year, lines), VALUE_SCHEMA);
