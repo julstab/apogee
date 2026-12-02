@@ -560,14 +560,18 @@ function renderSommelier() {
     <div id="chat-files" class="chat-files"></div>
     <div class="chat-row">
       <label class="icon-btn" aria-label="Joindre une photo" title="Joindre une photo">${ICONS.camera}<input id="chat-photo" type="file" accept="image/*" multiple hidden></label>
-      <textarea id="chat-input" rows="1" placeholder="Qu'est-ce qu'on mange ? Qu'as-tu bu ?"></textarea>
+      <textarea id="chat-input" rows="1" placeholder="Que mange-t-on ?"></textarea>
       <button class="icon-btn" id="chat-mic" type="button" aria-label="Dicter">${ICONS.mic}</button>
       <button class="icon-btn send" id="chat-send" type="submit" aria-label="Envoyer">${ICONS.send}</button>
     </div>
   </form>`;
   drawChat();
   const input = $('#chat-input');
-  const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(140, input.scrollHeight)}px`; };
+  const grow = () => {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(140, input.scrollHeight)}px`;
+    input.style.overflowY = input.scrollHeight > 140 ? 'auto' : 'hidden';
+  };
   input.addEventListener('input', grow);
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); $('#chat-form').requestSubmit(); } });
   dictate($('#chat-mic'), input);

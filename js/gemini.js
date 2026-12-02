@@ -36,9 +36,9 @@ export const toBase64 = blob => new Promise((resolve, reject) => {
   r.readAsDataURL(blob);
 });
 
-async function call(body, key) {
+async function call(body, key, tries = TRIES) {
   let last;
-  for (const [model, wait] of TRIES) {
+  for (const [model, wait] of tries) {
     if (wait) await new Promise(resolve => setTimeout(resolve, wait + Math.random() * 500));
     try {
       return await callModel(model, body, key);
@@ -120,8 +120,9 @@ async function ask(files, text, schema, maxSide = 1600) {
 }
 
 // Requête libre (sommelier) : renvoie la réponse brute de Gemini, avec les mêmes relances.
-export async function generate(body) {
-  return call(body, needKey());
+// fallback : passer directement à l'autre modèle gratuit.
+export async function generate(body, { fallback = false } = {}) {
+  return call(body, needKey(), fallback ? TRIES.filter(([m]) => m === FALLBACK) : TRIES);
 }
 
 // ---------- Lecture d'étiquettes ----------

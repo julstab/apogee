@@ -283,7 +283,8 @@ body[data-route="sommelier"] { padding-bottom: calc(var(--tabbar-h) + env(safe-a
   background: var(--header-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: 8px 12px; border-top: 1px solid var(--line);
 }
 .chat-row { display: flex; align-items: flex-end; gap: 6px; max-width: 760px; margin: 0 auto; }
-.chat-row textarea { flex: 1; min-height: 44px; max-height: 140px; border-radius: 22px; padding: 11px 16px; resize: none; }
+.chat-row textarea { flex: 1; min-height: 44px; max-height: 140px; border-radius: 22px; padding: 11px 16px; resize: none; overflow-y: hidden; }
+.chat-row textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-row .send { background: var(--accent); color: var(--on-accent); border-radius: 50%; }
 .chat-row .icon-btn { width: 44px; height: 44px; }
 .chat-files { display: flex; gap: 6px; max-width: 760px; margin: 0 auto; }

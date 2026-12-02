@@ -149,16 +149,21 @@ export async function ask(history, question, { files = [], appName = 'Cave', onS
   history.push({ role: 'user', parts });
   try {
     for (let round = 0; round < 6; round++) {
-      const res = await generate({
+      const body = {
         systemInstruction: { parts: [{ text: instructions(appName) }] },
         contents: history,
         tools: [{ functionDeclarations: DECLARATIONS }],
         generationConfig: THINKING,
-      });
-      const content = res?.candidates?.[0]?.content;
+      };
+      // Gemini renvoie parfois une réponse vide (fin « STOP » sans un mot) : on redemande, puis à l'autre modèle.
+      let res, content;
+      for (let attempt = 0; attempt < 3 && !content?.parts?.length; attempt++) {
+        res = await generate(body, { fallback: attempt === 2 });
+        content = res?.candidates?.[0]?.content;
+      }
       if (!content?.parts?.length) {
-        const why = res?.candidates?.[0]?.finishReason ?? res?.promptFeedback?.blockReason;
-        throw new Error(`Gemini n'a pas répondu${why ? ` (${why})` : ''} : reformule la question.`);
+        const why = res?.promptFeedback?.blockReason ?? res?.candidates?.[0]?.finishReason;
+        throw new Error(why && why !== 'STOP' ? `Gemini a refusé de répondre (${why}) : reformule la question.` : "Gemini n'a rien répondu, réessaie dans un instant.");
       }
       history.push({ role: 'model', ...content });
       const calls = content.parts.filter(p => p.functionCall);
