@@ -358,7 +358,7 @@ function renderWine(id) {
     } catch (err) { toast(err.message, 5000); }
     render();
   };
-  $('#ask').onclick = () => { pendingQuestion = `Avec quel plat servir ${cellar.fullLabel(w)} ?`; go('#/sommelier'); };
+  $('#ask').onclick = () => { pendingQuestion = `Avec quel plat servir ${cellar.fullLabel(w)} ?`; pendingAbout = [w.id]; go('#/sommelier'); };
   $('#photo').onchange = async e => {
     const f = e.target.files[0];
     if (!f) return;
@@ -400,6 +400,7 @@ function moveLine(m) {
 // ---------- Saisie ----------
 let pendingDraft = null; // fiche préparée par le sommelier ou la photo, à compléter dans le formulaire
 let pendingQuestion = null; // question à poser en ouvrant le sommelier
+let pendingAbout = []; // vins dont parle cette question (posée depuis une fiche)
 
 function renderForm(id) {
   const old = id ? cellar.getWine(id) : null;
@@ -577,7 +578,7 @@ function renderSommelier() {
   dictate($('#chat-mic'), input);
   $('#chat-photo').onchange = e => { chat.files.push(...e.target.files); drawFiles(); };
   $('#chat-form').onsubmit = e => { e.preventDefault(); send(input.value.trim()); };
-  if (pendingQuestion) { const q = pendingQuestion; pendingQuestion = null; send(q); }
+  if (pendingQuestion) { const q = pendingQuestion, about = pendingAbout; pendingQuestion = null; pendingAbout = []; send(q, about); }
 }
 
 function drawFiles() {
@@ -585,7 +586,7 @@ function drawFiles() {
   for (const b of $$('[data-rmf]')) b.onclick = () => { chat.files.splice(Number(b.dataset.rmf), 1); drawFiles(); };
 }
 
-async function send(text) {
+async function send(text, about = []) {
   if (chat.busy || (!text && !chat.files.length)) return;
   const files = chat.files;
   chat.files = [];
@@ -596,7 +597,7 @@ async function send(text) {
   if ($('#chat-input')) { $('#chat-input').value = ''; $('#chat-input').style.height = 'auto'; drawFiles(); }
   drawChat();
   try {
-    const r = await somm.ask(chat.history, text, { files, appName: cfg.name, onStep: t => { step.text = t; drawChat(); } });
+    const r = await somm.ask(chat.history, text, { files, about, appName: cfg.name, onStep: t => { step.text = t; drawChat(); } });
     chat.items.splice(chat.items.indexOf(step), 1, { role: 'bot', text: r.text, actions: r.actions, done: {} });
   } catch (err) {
     chat.items.splice(chat.items.indexOf(step), 1, { role: 'error', text: err.message });

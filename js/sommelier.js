@@ -118,6 +118,7 @@ function instructions(appName) {
   return `Tu es le sommelier de « ${appName} », l'application où l'utilisateur gère sa cave à vin personnelle. Nous sommes le ${long} (${today}).
 - Tutoie l'utilisateur. Réponds en français, brièvement, en Markdown simple (gras, listes courtes).
 - Pour un accord mets-vins, choisis dans SA cave (liste ci-dessous) : explique en une ou deux phrases pourquoi (accord, âge, maturité) et appelle montrer_vins avec tes choix, du meilleur au moins bon. À accord comparable, préfère un vin « À boire en priorité ». Ne propose jamais un vin absent de la liste, sauf si l'utilisateur demande un conseil général.
+- Dès que tu parles d'un vin de la cave, même d'un seul, appelle montrer_vins : c'est ainsi que l'appli affiche sa fiche, avec le lien. N'écris jamais d'identifiant dans ta réponse.
 - La maturité de chaque vin est calculée par l'appli d'après sa période de garde : fie-toi à elle.
 - Quand l'utilisateur dit qu'il a bu, ouvert, sorti ou offert une bouteille, appelle preparer_sortie. Pour des bouteilles achetées ou reçues, preparer_ajout (avec l'id si le vin est déjà dans la liste, même s'il n'en reste plus). Pour corriger une fiche, preparer_modification. Une photo jointe montre en général une bouteille : lis l'étiquette.
 - Après une de ces fonctions, dis que la fiche est prête à valider ; ne dis jamais que c'est enregistré.
@@ -135,9 +136,21 @@ export const STEPS = {
   montrer_vins: 'Je sors les fiches…', preparer_sortie: 'Je prépare la sortie…', preparer_ajout: "Je prépare l'ajout…", preparer_modification: 'Je prépare la correction…',
 };
 
+// Gemini n'appelle pas toujours montrer_vins : il écrit l'identifiant, ou annonce la fiche sans la montrer.
+// Sans aucune fiche préparée, l'appli montre elle-même les vins cités par leur identifiant (retiré du texte)
+// et le vin dont parle la question (about). Renvoie le texte nettoyé.
+function showCited(text, about) {
+  const ids = [];
+  for (const id of [...(text.match(/\b[0-9a-z]{10}\b/g) ?? []), ...about]) if (cellar.getWine(id) && !ids.includes(id)) ids.push(id);
+  if (!ids.length) return text;
+  actions.push({ type: 'show', ids: ids.slice(0, 4) });
+  return ids.reduce((t, id) => t.replace(new RegExp(`\\s*\\(?\\s*(?:id\\s*:?\\s*)?\`?${id}\`?\\s*\\)?`, 'g'), ''), text);
+}
+
 // Pose une question (avec des photos facultatives). history : la conversation au format Gemini, complétée ici.
+// about : identifiants des vins dont parle la question (question posée depuis une fiche).
 // Renvoie { text, actions } ; actions : [{ type: 'show', ids } | { type: 'out', id, qty, reason, date } | { type: 'add', id, qty } | { type: 'new', draft } | { type: 'edit', id, changes }].
-export async function ask(history, question, { files = [], appName = 'Cave', onStep } = {}) {
+export async function ask(history, question, { files = [], appName = 'Cave', onStep, about = [] } = {}) {
   const start = history.length;
   actions = [];
   const parts = [];
@@ -168,7 +181,8 @@ export async function ask(history, question, { files = [], appName = 'Cave', onS
       history.push({ role: 'model', ...content });
       const calls = content.parts.filter(p => p.functionCall);
       if (!calls.length) {
-        const text = content.parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
+        let text = content.parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
+        if (!actions.length) text = showCited(text, about);
         return { text: text || (actions.length ? 'Voici ce que je te propose :' : "Je n'ai pas de réponse : reformule la question."), actions };
       }
       const responses = calls.map(({ functionCall: fc }) => {
