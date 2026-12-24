@@ -72,5 +72,6 @@ body[data-route="home"] #toast { bottom: calc(var(--tabbar-h) + env(safe-area-in
 .wine-hero { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: 0 0 0 4px var(--surface) inset, 0 0 0 5px var(--line) inset, var(--shadow); margin-bottom: 12px; }
 /* Photo de l'étiquette posée comme un tirage. */
 .label-photo img { border: 5px solid #fffdf8; border-radius: 3px; box-shadow: 0 0 0 1px var(--line), 0 8px 18px rgba(60, 30, 10, .2); transform: rotate(-2deg); }
+.wr-photo img { border: 3px solid #fffdf8; box-shadow: 0 0 0 1px var(--line), 0 3px 8px rgba(60, 30, 10, .18); transform: rotate(-2deg); }
 .wine-hero .label-photo:active img { transform: rotate(0) scale(.97); }
 .chat-empty .lead { font-size: 22px; }

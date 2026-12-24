@@ -11,9 +11,10 @@ const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const COLOR_ORDER = { rouge: 0, blanc: 1, rose: 2 };
 const state = { q: '', color: '' };
 
-function card(w) {
+// photo : la photo de l'étiquette à la place de la bouteille dessinée, s'il y en a une (cartes du sommelier).
+function card(w, { photo = false } = {}) {
   return `<a class="wine-row d-label${w.qty ? '' : ' gone'}" href="#/vin/${w.id}">
-  <span class="wr-bottle">${bottleSvg(w, { h: 56, label: false })}</span>
+  ${photo && w.photo ? `<span class="wr-photo"><img src="${w.photo}" alt=""></span>` : `<span class="wr-bottle">${bottleSvg(w, { h: 56, label: false })}</span>`}
   <span class="d-l-main"><span class="d-l-prod">${esc(w.producer)}</span><span class="d-l-app">${esc(cellar.nameLabel(w))}</span>
   <span class="d-l-meta">${esc(w.region)} · ${ui.maturityChip(w)}</span></span>
   <span class="d-l-vint">${cellar.vintageLabel(w)}<small>×${w.qty}</small></span></a>`;

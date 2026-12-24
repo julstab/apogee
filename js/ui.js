@@ -76,7 +76,7 @@ export function wineRow(w) {
   <span class="wr-meta">${esc(w.region)} · ${maturityChip(w)}</span></span>
   <span class="wr-qty" aria-label="${bottlesLabel(w.qty)}">${w.qty}</span></a>`;
 }
-const card = w => (cfg.card ?? wineRow)(w);
+const card = (w, opts) => (cfg.card ?? wineRow)(w, opts);
 
 // Frise de la période de garde, avec l'année en cours.
 export function windowBar(w) {
@@ -612,7 +612,7 @@ function actionCard(a, k, item) {
   const status = done ? `<p class="${done === 'Annulé' ? 'muted' : 'ok'}">${done === 'Annulé' ? '' : ICONS.check} ${esc(done)}</p>` : '';
   const buttons = (ok, label) => (done ? status : `<div class="actions"><button class="btn small" data-act="cancel" data-k="${k}" type="button">Annuler</button><button class="btn small primary" data-act="${ok}" data-k="${k}" type="button">${label}</button></div>`);
   if (a.type === 'show') {
-    return `<div class="reco">${a.ids.map(id => cellar.getWine(id)).filter(Boolean).map(w => `<div class="reco-item">${card(w)}${w.qty ? `<button class="btn small" data-open="${w.id}" type="button">${ICONS.out} Je l'ouvre</button>` : ''}</div>`).join('')}</div>`;
+    return `<div class="reco">${a.ids.map(id => cellar.getWine(id)).filter(Boolean).map(w => `<div class="reco-item">${card(w, { photo: true })}${w.qty ? `<button class="btn small" data-open="${w.id}" type="button">${ICONS.out} Je l'ouvre</button>` : ''}</div>`).join('')}</div>`;
   }
   const w = a.id ? cellar.getWine(a.id) : null;
   if (a.type === 'out') {
