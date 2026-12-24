@@ -136,12 +136,21 @@ export const STEPS = {
   montrer_vins: 'Je sors les fiches…', preparer_sortie: 'Je prépare la sortie…', preparer_ajout: "Je prépare l'ajout…", preparer_modification: 'Je prépare la correction…',
 };
 
-// Gemini n'appelle pas toujours montrer_vins : il écrit l'identifiant, ou annonce la fiche sans la montrer.
+// Gemini écrit parfois l'appel de fonction dans son texte (« <call:default_api:montrer_vins{ids:[…]}> ») au lieu de l'appeler.
+const LEAKED_CALL = /<?\bcall:[\w.:]+\{[^}]*\}>?/g;
+const leaked = c => !c.parts.some(p => p.functionCall) && c.parts.some(p => typeof p.text === 'string' && !p.thought && p.text.search(LEAKED_CALL) >= 0);
+
+// Texte sans accents ni ponctuation, entouré d'espaces : pour retrouver un nom de vin dans une réponse.
+const norm = s => ` ${s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^0-9a-z]+/g, ' ').trim()} `;
+
+// Gemini n'appelle pas toujours montrer_vins : il écrit l'identifiant ou le nom complet du vin, ou annonce la fiche sans la montrer.
 // Sans aucune fiche préparée, l'appli montre elle-même les vins cités par leur identifiant (retiré du texte)
-// et le vin dont parle la question (about). Renvoie le texte nettoyé.
+// ou leur nom complet, et le vin dont parle la question (about). Renvoie le texte nettoyé.
 function showCited(text, about) {
+  const plain = norm(text);
+  const named = cellar.inCellar().map(w => [plain.indexOf(norm(cellar.fullLabel(w))), w.id]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]).map(([, id]) => id);
   const ids = [];
-  for (const id of [...(text.match(/\b[0-9a-z]{10}\b/g) ?? []), ...about]) if (cellar.getWine(id) && !ids.includes(id)) ids.push(id);
+  for (const id of [...(text.match(/\b[0-9a-z]{10}\b/g) ?? []), ...named, ...about]) if (cellar.getWine(id) && !ids.includes(id)) ids.push(id);
   if (!ids.length) return text;
   actions.push({ type: 'show', ids: ids.slice(0, 4) });
   return ids.reduce((t, id) => t.replace(new RegExp(`\\s*\\(?\\s*(?:id\\s*:?\\s*)?\`?${id}\`?\\s*\\)?`, 'g'), ''), text);
@@ -168,9 +177,10 @@ export async function ask(history, question, { files = [], appName = 'Cave', onS
         tools: [{ functionDeclarations: DECLARATIONS }],
         generationConfig: THINKING,
       };
-      // Gemini renvoie parfois une réponse vide (fin « STOP » sans un mot) : on redemande, puis à l'autre modèle.
+      // Gemini renvoie parfois une réponse vide (fin « STOP » sans un mot), ou un appel de fonction écrit dans le texte :
+      // on redemande, puis à l'autre modèle.
       let res, content;
-      for (let attempt = 0; attempt < 3 && !content?.parts?.length; attempt++) {
+      for (let attempt = 0; attempt < 3 && (!content?.parts?.length || leaked(content)); attempt++) {
         res = await generate(body, { fallback: attempt === 2 });
         content = res?.candidates?.[0]?.content;
       }
@@ -183,9 +193,8 @@ export async function ask(history, question, { files = [], appName = 'Cave', onS
       if (!calls.length) {
         let text = content.parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
         if (!actions.length) text = showCited(text, about);
-        // Gemini écrit parfois l'appel de fonction en texte (« <call:default_api:montrer_vins{ids:[…]}> ») :
-        // showCited en a déjà repris les identifiants, on retire le reste.
-        text = text.replace(/<?\bcall:[\w.:]+\{[^}]*\}>?/g, '').trim();
+        // Appel encore écrit dans le texte après trois essais : showCited en a déjà repris les identifiants, on retire le reste.
+        text = text.replace(LEAKED_CALL, '').trim();
         return { text: text || (actions.length ? 'Voici ce que je te propose :' : "Je n'ai pas de réponse : reformule la question."), actions };
       }
       const responses = calls.map(({ functionCall: fc }) => {
