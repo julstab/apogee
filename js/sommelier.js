@@ -183,6 +183,9 @@ export async function ask(history, question, { files = [], appName = 'Cave', onS
       if (!calls.length) {
         let text = content.parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
         if (!actions.length) text = showCited(text, about);
+        // Gemini écrit parfois l'appel de fonction en texte (« <call:default_api:montrer_vins{ids:[…]}> ») :
+        // showCited en a déjà repris les identifiants, on retire le reste.
+        text = text.replace(/<?\bcall:[\w.:]+\{[^}]*\}>?/g, '').trim();
         return { text: text || (actions.length ? 'Voici ce que je te propose :' : "Je n'ai pas de réponse : reformule la question."), actions };
       }
       const responses = calls.map(({ functionCall: fc }) => {
